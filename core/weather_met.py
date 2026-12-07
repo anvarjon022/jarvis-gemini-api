@@ -401,7 +401,9 @@ def forecast_days(city: str, days: int = 7) -> dict:
                  if r["inst"].get("air_temperature") is not None]
         if not temps:
             continue
-        rain = sum(h["rain_mm"] or 0.0 for h in hourly if h["time"].startswith(day.isoformat()))
+        amounts = [h["rain_mm"] for h in hourly
+                   if h["time"].startswith(day.isoformat()) and h["rain_mm"] is not None]
+        rain = round(sum(amounts), 1) if amounts else None
         pcts = [r["rain_pct"] for r in on_day if r["rain_pct"] is not None]
         uvs = [float(r["inst"]["ultraviolet_index_clear_sky"]) for r in on_day
                if r["inst"].get("ultraviolet_index_clear_sky") is not None]
@@ -413,7 +415,7 @@ def forecast_days(city: str, days: int = 7) -> dict:
         rise, sett = _sun_times(lat, lon, day, day_offset)
         daily.append({"date": day.isoformat(), "symbol": noon["symbol"],
                       "min_c": round(min(temps), 1), "max_c": round(max(temps), 1),
-                      "rain_mm": round(rain, 1), "rain_pct": round(max(pcts)) if pcts else None,
+                      "rain_mm": rain, "rain_pct": round(max(pcts)) if pcts else None,
                       "sunrise": rise, "sunset": sett, "uv": round(max(uvs), 1) if uvs else None})
     if daily and daily[0]["sunrise"] and daily[0]["sunset"]:
         # A rain symbol has no day or night form: the sun decides.

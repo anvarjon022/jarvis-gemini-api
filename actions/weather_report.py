@@ -62,7 +62,9 @@ def last_city() -> str:
 
 
 def _mm(value) -> str:
-    return "no rain" if not value else f"{value} mm rain"
+    if value is None:
+        return "rain amount unavailable"
+    return "no rain" if value == 0 else f"{value} mm rain"
 
 
 def facts_for(city: str, when: str = "") -> str:

@@ -1,6 +1,7 @@
 """Offline weather checks. Run with python -m unittest tools.test_weather."""
 import ssl
 import unittest
+from datetime import timezone
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -43,3 +44,22 @@ class WeatherTest(unittest.TestCase):
             facts.assert_called_with("Oslo", "")
             weather_report.weather_action({"city": "Toshkent"})
             facts.assert_called_with("Toshkent", "")
+
+    def test_missing_precipitation_is_not_reported_as_zero(self):
+        place = {"name": "Oslo", "lat": 59.91, "lon": 10.75}
+        for amount, expected in ((None, "rain amount unavailable"), (0, "no rain"),
+                                 (1.5, "1.5 mm rain")):
+            with self.subTest(amount=amount):
+                details = {} if amount is None else {"precipitation_amount": amount}
+                data = {"properties": {"timeseries": [{
+                    "time": "2026-01-01T00:00:00Z",
+                    "data": {"instant": {"details": {"air_temperature": 1}},
+                             "next_1_hours": {"summary": {"symbol_code": "cloudy"},
+                                              "details": details}},
+                }]}}
+                with patch.object(weather_met, "place_of", return_value=place), \
+                        patch.object(weather_met, "place_zone", return_value=timezone.utc), \
+                        patch.object(weather_met, "_forecast", return_value=data):
+                    report = weather_report.facts_for("Oslo")
+                for row in report.splitlines()[1:3]:
+                    self.assertIn(expected, row)
