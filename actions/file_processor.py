@@ -585,14 +585,29 @@ def _process_audio(path: Path, action: str, params: dict, speak=None) -> str:
 
     return f"Unknown audio action: '{action}'. Try: transcribe, info, convert, trim"
 
+def _write_video_output(args: list[str], out: Path, timeout: int) -> None:
+    """Publish an FFmpeg output only after the process wrote a nonempty file."""
+    with tempfile.TemporaryDirectory(prefix=".jarvis-media-", dir=out.parent) as folder:
+        temp_file = Path(folder) / out.name
+        proc = subprocess.run(
+            ["ffmpeg", "-nostdin", *args, "-y", str(temp_file)],
+            capture_output=True, timeout=timeout,
+        )
+        if proc.returncode:
+            raise RuntimeError(f"FFmpeg exited with code {proc.returncode}")
+        if not temp_file.is_file() or temp_file.stat().st_size == 0:
+            raise RuntimeError("FFmpeg produced no output")
+        temp_file.replace(out)
+
+
 def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
     action = action or "info"
 
 
     def _ffmpeg_available() -> bool:
         try:
-            subprocess.run(["ffmpeg", "-version"], capture_output=True, timeout=3)
-            return True
+            proc = subprocess.run(["ffmpeg", "-version"], capture_output=True, timeout=3)
+            return proc.returncode == 0
         except Exception:
             return False
 
@@ -622,10 +637,7 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found. Install ffmpeg to extract audio."
         out = _output_path(path, "audio", ".mp3")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), "-q:a", "0", "-map", "a", str(out), "-y"],
-                capture_output=True, timeout=300
-            )
+            _write_video_output(["-i", str(path), "-q:a", "0", "-map", "a"], out, 300)
             return f"Audio extracted. Saved: {out.name}"
         except Exception as e:
             return f"Extract audio failed: {e}"
@@ -635,13 +647,12 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
         end   = params.get("end",   "")
         if not _ffmpeg_available():
             return "ffmpeg not found."
-        out = _output_path(path, f"trim", path.suffix)
+        out = _output_path(path, "trim", path.suffix)
         try:
-            cmd = ["ffmpeg", "-i", str(path), "-ss", str(start)]
+            args = ["-i", str(path), "-ss", str(start)]
             if end:
-                cmd += ["-to", str(end)]
-            cmd += ["-c", "copy", str(out), "-y"]
-            subprocess.run(cmd, capture_output=True, timeout=600)
+                args += ["-to", str(end)]
+            _write_video_output([*args, "-c", "copy"], out, 600)
             return f"Trimmed video saved: {out.name}"
         except Exception as e:
             return f"Trim failed: {e}"
@@ -652,10 +663,9 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found."
         out = _output_path(path, f"frame_{timestamp.replace(':', '')}", ".jpg")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), "-ss", timestamp,
-                 "-vframes", "1", str(out), "-y"],
-                capture_output=True, timeout=30
+            _write_video_output(
+                ["-i", str(path), "-ss", timestamp, "-vframes", "1", "-update", "1"],
+                out, 30,
             )
             return f"Frame extracted at {timestamp}. Saved: {out.name}"
         except Exception as e:
@@ -667,12 +677,10 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found."
         out = _output_path(path, f"compressed_crf{crf}", ".mp4")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path),
-                 "-c:v", "libx264", "-crf", str(crf),
-                 "-preset", "medium", "-c:a", "copy",
-                 str(out), "-y"],
-                capture_output=True, timeout=1800
+            _write_video_output(
+                ["-i", str(path), "-c:v", "libx264", "-crf", str(crf),
+                 "-preset", "medium", "-c:a", "copy"],
+                out, 1800,
             )
             before = _file_size_str(path)
             after  = _file_size_str(out)
@@ -683,20 +691,13 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
     if action == "transcribe":
         if not _ffmpeg_available():
             return "ffmpeg not found. Needed for video transcription."
-        tmp_audio = Path(tempfile.mktemp(suffix=".mp3"))
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), "-q:a", "0", "-map", "a",
-                 str(tmp_audio), "-y"],
-                capture_output=True, timeout=300
-            )
-            result = _process_audio(tmp_audio, "transcribe", params, speak)
-            return result
+            with tempfile.TemporaryDirectory(prefix="jarvis-transcript-") as folder:
+                audio = Path(folder) / "audio.mp3"
+                _write_video_output(["-i", str(path), "-q:a", "0", "-map", "a"], audio, 300)
+                return _process_audio(audio, "transcribe", params, speak)
         except Exception as e:
             return f"Video transcription failed: {e}"
-        finally:
-            if tmp_audio.exists():
-                tmp_audio.unlink()
 
     if action == "convert":
         fmt = params.get("format", "mp4").lstrip(".")
@@ -704,10 +705,7 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found."
         out = _output_path(path, "converted", f".{fmt}")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), str(out), "-y"],
-                capture_output=True, timeout=1800
-            )
+            _write_video_output(["-i", str(path)], out, 1800)
             return f"Converted to {fmt.upper()}. Saved: {out.name}"
         except Exception as e:
             return f"Convert failed: {e}"
