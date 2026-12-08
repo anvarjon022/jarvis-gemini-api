@@ -7,7 +7,7 @@ Yangilangan sana 2026-12-08.
 | Dastlabki audit va arxitektura | Verified | Fayl xaritasi, Python va dependency tekshiruvi, 20 ta desktop amal |
 | Reja, xavfsizlik va ma’lumotlar modeli | Implemented | 7 bosqich, qabul mezonlari, ERD va xavflar reestri hujjatlarda |
 | F01 · Bo‘sh vosita javobi | Verified | `None`, bo‘sh, faqat bo‘shliq yoki matn bo‘lmagan javob `unverified` bo‘ladi. Sinov callback faqat bir marta ishlaganini ham tekshiradi. |
-| F02 · Maxfiy qiymatlarni logdan chiqarish | Planned | Xom parametrlar chiqadigan joylar topildi. Sintetik maxfiy qiymat bilan sinov rejalangan. |
+| F02 · Maxfiy qiymatlarni logdan chiqarish | In Progress | Desktop va server vosita chaqiruvlarining umumiy loglaridan parametrlar, desktop natija logidan javob matni olib tashlandi. Vositalarning ichki loglari va xato yo‘llari alohida tekshiriladi. |
 | F03–F04 · Panel va ruxsatlar | Planned | Port, token, qurilma va origin bo‘yicha salbiy testlar |
 | Ovoz, kamera, ekran, ob-havo | Implemented | Mavjud funksiyalar. Qurilma va uzilish sinovlari Foundation regressiya ro‘yxatida. |
 | Providerni yo‘naltirish va budjet | Planned | Mavjud fallback asosida yagona hisob va siyosat |
@@ -29,4 +29,4 @@ Yangilangan sana 2026-12-08.
 - [`tools/test_tool_outcomes.py`](tools/test_tool_outcomes.py) va [`tools/test_weather.py`](tools/test_weather.py) birga 13 ta testdan o‘tdi. Sintetik vositalar va mock ulanishlar ishlatildi. Yangilangan seansda jonli Gemini, Telegram va ovoz sinovi alohida bajariladi.
 - Windows oynasi bo‘yicha [`tools/smoke_window_control.py`](tools/smoke_window_control.py) alohida ishga tushirilganda barcha tekshiruvlardan o‘tdi. Bu mustaqil Windows sinovi. Oddiy testlar uchun `python -m unittest discover -s tools` buyrug‘ini ishlating. 131 Python fayli kompilyatsiyadan o‘tdi, `pip check` bog‘liqliklarda nomuvofiqlik topmadi.
 - Natija tekshiruvida tarmoq, qayta urinish yoki qo‘shimcha model so‘rovi yo‘q. Alohida yuk sinovi rejalangan.
-- Navbatdagi ish F02. Vositaga yuborilgan parametr va javob matni o‘rniga amal turi, natija kodi, request_id va davomiylikni loglash. Maxfiy qiymat chiqmasligini sinov belgisi bilan tekshirish.
+- F02 davomida vositalarning ichki loglari, xato tafsilotlari va request_id tekshiriladi. Desktop va serverning umumiy vosita loglari sintetik maxfiy matn bilan sinovdan o‘tdi.

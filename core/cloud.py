@@ -1179,7 +1179,7 @@ class ToolBox:
         from core import outcome
 
         args = dict(args or {})
-        self.rt.log(f"[Tool] {name} {json.dumps(args, ensure_ascii=False)[:200]}")
+        self.rt.log(f"[Tool] {name}")
         if ctx.get("origin") != "telegram" and name not in _JOB_TOOLS:
             return outcome.failed(name, "background work cannot use this tool")
         try:

@@ -1,8 +1,10 @@
 """Regression tests for tool calls that return without reporting an outcome."""
 
+import io
 import tempfile
 import threading
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -77,6 +79,22 @@ class ToolOutcomeTests(unittest.TestCase):
                 self.assert_unverified(result, "web_search")
         handler.assert_called_once()
 
+    def test_cloud_dispatch_logs_tool_name_without_arguments(self):
+        from core.cloud import ToolBox
+
+        query = "synthetic private query"
+        runtime = Mock()
+        handler = Mock(return_value="synthetic private response")
+        with tempfile.TemporaryDirectory() as folder:
+            toolbox = ToolBox(None, runtime, Path(folder))
+            runtime.log.reset_mock()
+            with patch.dict(toolbox._borrowed, {"web_search": {"handler": handler}}, clear=True):
+                result = toolbox.execute("web_search", {"query": query}, {"origin": "telegram"})
+        handler.assert_called_once()
+        self.assertEqual(handler.call_args.kwargs["parameters"], {"query": query})
+        runtime.log.assert_called_once_with("[Tool] web_search")
+        self.assertEqual(result, "synthetic private response")
+
     def test_cloud_file_reader_reports_unknown(self):
         from core.cloud import cloud_task_tools
 
@@ -122,3 +140,25 @@ class LiveToolOutcomeTests(unittest.IsolatedAsyncioTestCase):
         response = await app._execute_tool(fc)
         self.assertEqual(response.response["result"], app._action_registry.run.return_value)
         app.ui.show_content.assert_called_once_with("SEARCH — test", "Example search result")
+
+    async def test_live_dispatch_keeps_arguments_and_response_out_of_console(self):
+        from main import JarvisLive
+
+        app = JarvisLive.__new__(JarvisLive)
+        app.ui = Mock(in_standby=False, muted=False)
+        app._action_registry = Mock()
+        app._action_registry.has.return_value = True
+        app._action_registry.scheduling.return_value = None
+        app._action_registry.run.return_value = "synthetic private response"
+        app._plugin_registry = Mock()
+        app._plugin_registry.scheduling.return_value = None
+        fc = SimpleNamespace(name="web_search", id="probe", args={"query": "synthetic private query"})
+        logs = io.StringIO()
+        with redirect_stdout(logs):
+            response = await app._execute_tool(fc)
+
+        logged = logs.getvalue()
+        self.assertIn("web_search", logged)
+        self.assertIn(" ms", logged)
+        self.assertNotIn("synthetic private", logged)
+        self.assertEqual(response.response["result"], "synthetic private response")
